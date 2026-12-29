@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ระบบทะเบียนสมาชิกศิลปาชีพ — LINE LIFF</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Sarabun', 'Inter', sans-serif;
+      background-color: #F4F6F9;
+      color: #1E293B;
+      padding-bottom: 84px;
+    }
+    .font-inter { font-family: 'Inter', 'Sarabun', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .sheet-backdrop { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px); }
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.2s ease-out; }
+    .line-green { background-color: #06C755; }
+    .line-green:hover { background-color: #05B34C; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-[#1E3A5F] text-white shadow-md">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 border border-white/20">
+          <i data-lucide="users" class="w-5 h-5 text-amber-300"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold leading-tight truncate">ทะเบียนสมาชิกศิลปาชีพ</h1>
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-200">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+            <span id="syncText" class="truncate">กำลังเชื่อมต่อ Google Sheets...</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="lineProfileBadge" class="hidden sm:flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-full text-xs border border-white/15">
+          <img id="lineProfileAvatar" src="" alt="" class="w-5 h-5 rounded-full object-cover hidden">
+          <span id="lineProfileName" class="max-w-[96px] truncate">LINE</span>
+        </div>
+        <button type="button" id="btnRefreshData" title="ซิงก์ข้อมูลล่าสุด" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition">
+          <i data-lucide="refresh-cw" id="refreshIcon" class="w-4 h-4 text-white"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-2xl mx-auto px-3.5 pt-3.5 space-y-4">
+
+    <!-- ===== VIEW 1: MEMBERS LIST ===== -->
+    <section id="view-members" class="space-y-3">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
+          <div class="text-[11px] text-slate-500 font-medium">สมาชิกทั้งหมด</div>
+          <div id="kpiTotal" class="text-xl font-bold text-[#1E3A5F] font-inter mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
+          <div class="text-[11px] text-slate-500 font-medium">ปฏิบัติงาน</div>
+          <div id="kpiActive" class="text-xl font-bold text-emerald-600 font-inter mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
+          <div class="text-[11px] text-slate-500 font-medium">ตรงเงื่อนไข</div>
+          <div id="kpiFiltered" class="text-xl font-bold text-amber-600 font-inter mt-0.5">0</div>
+        </div>
+      </div>
+
+      <!-- Search & Filter Card -->
+      <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm space-y-2.5">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="searchInput" placeholder="ค้นหาชื่อ-สกุล, รหัสสมาชิก, เลขบัตร 13 หลัก, เบอร์โทร..." class="w-full pl-10 pr-9 py-2.5 text-sm rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#1E3A5F] focus:outline-none transition">
+          <button type="button" id="btnClearSearch" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/60">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="filterCenter" class="w-full px-2.5 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:border-[#1E3A5F] focus:outline-none">
+            <option value="">ทุกศูนย์/โครงการฯ</option>
+          </select>
+          <select id="filterDept" class="w-full px-2.5 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:border-[#1E3A5F] focus:outline-none">
+            <option value="">ทุกแผนก/กลุ่มอาชีพ</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5" id="statusFilterChips">
+          <button type="button" data-status="" class="status-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#1E3A5F] text-white shrink-0 transition">ทั้งหมด</button>
+          <button type="button" data-status="ปฏิบัติงาน" class="status-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 shrink-0 transition">ปฏิบัติงาน</button>
+          <button type="button" data-status="ไม่ปฏิบัติงาน" class="status-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 shrink-0 transition">ไม่ปฏิบัติงาน</button>
+          <button type="button" data-status="พ้นสภาพ" class="status-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 shrink-0 transition">พ้นสภาพ</button>
+        </div>
+      </div>
+
+      <!-- Members List Container -->
+      <div id="memberListContainer" class="space-y-2.5"></div>
+
+      <!-- Pagination / Load More -->
+      <div id="loadMoreWrap" class="hidden text-center pt-1">
+        <button type="button" id="btnLoadMore" class="px-5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 active:scale-95 transition shadow-sm">
+          แสดงเพิ่มเติม
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== VIEW 2: ADD / EDIT MEMBER ===== -->
+    <section id="view-add" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+          <div>
+            <h2 id="formTitle" class="text-base font-bold text-[#1E3A5F]">ลงทะเบียนสมาชิกใหม่</h2>
+            <p class="text-xs text-slate-500">บันทึกลงชีท Data และอัปโหลดรูปภาพเข้า Google Drive อัตโนมัติ</p>
+          </div>
+          <button type="button" id="btnResetForm" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition">ล้างฟอร์ม</button>
+        </div>
+
+        <form id="memberForm" class="space-y-3.5">
+          <input type="hidden" id="editMemberRow" value="">
+          <input type="hidden" id="editMemberIndex" value="-1">
+          <input type="hidden" id="existingPhotoUrl" value="">
+
+          <!-- Photo Picker -->
+          <div class="flex items-center gap-3.5 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
+            <div class="w-16 h-20 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+              <img id="formPhotoPreview" src="" alt="" class="w-full h-full object-cover hidden">
+              <i data-lucide="camera" id="formPhotoPlaceholder" class="w-6 h-6 text-slate-400"></i>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="text-xs font-semibold text-slate-700">รูปถ่ายสมาชิก</div>
+              <div class="flex flex-wrap gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E3A5F] text-white text-xs font-semibold cursor-pointer active:scale-95 transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>ถ่ายรูป / เลือกรูป</span>
+                  <input type="file" id="formPhotoInput" accept="image/*" class="hidden">
+                </label>
+                <button type="button" id="btnRemovePhoto" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-medium">ลบรูป</button>
+              </div>
+              <p class="text-[11px] text-slate-400">ย่อขนาดภาพอัตโนมัติก่อนอัปโหลดผ่าน LINE</p>
+            </div>
+          </div>
+
+          <!-- Duplicate Alert -->
+          <div id="dupAlertBox" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-start gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <span id="dupAlertText"></span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสสมาชิก *</label>
+              <input type="text" id="fCode" required placeholder="เช่น M0001" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">เลขบัตรประชาชน *</label>
+              <input type="text" id="fCid" required maxlength="17" inputmode="numeric" placeholder="13 หลัก" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">คำนำหน้า</label>
+              <select id="fPrefix" class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:border-[#1E3A5F] focus:outline-none">
+                <option value="นาง">นาง</option>
+                <option value="นางสาว">นางสาว</option>
+                <option value="นาย">นาย</option>
+                <option value="เด็กหญิง">เด็กหญิง</option>
+                <option value="เด็กชาย">เด็กชาย</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อ *</label>
+              <input type="text" id="fFirstName" required placeholder="ชื่อจริง" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">นามสกุล *</label>
+              <input type="text" id="fLastName" required placeholder="นามสกุล" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">สังกัดศูนย์/โครงการฯ *</label>
+              <select id="fCenter" required class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:border-[#1E3A5F] focus:outline-none">
+                <option value="">-- เลือกศูนย์/โครงการฯ --</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">แผนก/กลุ่มอาชีพ *</label>
+              <select id="fDept" required class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:border-[#1E3A5F] focus:outline-none">
+                <option value="">-- เลือกแผนก/กลุ่ม --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">เบอร์โทรศัพท์</label>
+              <input type="tel" id="fPhone" inputmode="tel" placeholder="08XXXXXXXX" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">ตำแหน่ง</label>
+              <input type="text" id="fPosition" placeholder="เช่น สมาชิก / ประธานกลุ่ม" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">วดป.เกิด (วัน/เดือน/พ.ศ. หรือ ค.ศ.)</label>
+              <input type="text" id="fBirthDate" placeholder="เช่น 15/05/2515" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">อายุ (ปี)</label>
+              <input type="number" id="fAge" min="0" max="120" placeholder="อายุ" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ที่อยู่</label>
+            <textarea id="fAddress" rows="2" placeholder="บ้านเลขที่ หมู่ บ้าน ตำบล อำเภอ จังหวัด" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:border-[#1E3A5F] focus:outline-none"></textarea>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">วันเริ่มปฏิบัติงาน</label>
+              <input type="text" id="fStartDate" placeholder="วว/ดด/ปปปป" class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">เกรด</label>
+              <select id="fGrade" class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 bg-white font-inter focus:border-[#1E3A5F] focus:outline-none">
+                <option value="">-</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">สถานะ</label>
+              <select id="fStatus" class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:border-[#1E3A5F] focus:outline-none">
+                <option value="ปฏิบัติงาน">ปฏิบัติงาน</option>
+                <option value="ไม่ปฏิบัติงาน">ไม่ปฏิบัติงาน</option>
+                <option value="พ้นสภาพ">พ้นสภาพ</option>
+                <option value="เสียชีวิต">เสียชีวิต</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="submit" id="btnSubmitMember" class="flex-1 py-3 rounded-xl line-green text-white font-bold text-sm shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span id="btnSubmitText">บันทึกข้อมูลสมาชิก</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== VIEW 3: SUMMARY STATS ===== -->
+    <section id="view-stats" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-[#1E3A5F]">สรุปภาพรวมทะเบียนสมาชิก</h2>
+            <p class="text-xs text-slate-500">ข้อมูลล่าสุดจาก Google Sheets (ชีท Data)</p>
+          </div>
+          <button type="button" id="btnCopyLineSummary" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl line-green text-white text-xs font-semibold shadow-sm active:scale-95 transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            <span>คัดลอกส่ง LINE</span>
+          </button>
+        </div>
+        <div id="statsStatusGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
+        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+          <i data-lucide="building-2" class="w-4 h-4 text-[#1E3A5F]"></i>
+          <span>จำแนกตามสังกัดศูนย์/โครงการฯ</span>
+        </h3>
+        <div id="statsByCenter" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
+        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4 text-amber-600"></i>
+          <span>จำแนกตามแผนก/กลุ่มอาชีพ</span>
+        </h3>
+        <div id="statsByDept" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ===== VIEW 4: SETTINGS & LINE LIFF ===== -->
+    <section id="view-settings" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+        <h2 class="text-base font-bold text-[#1E3A5F] flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4 text-amber-600"></i>
+          <span>การเชื่อมต่อ LINE LIFF และ Apps Script</span>
+        </h2>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">สถานะ LINE LIFF:</span>
+            <span id="settingLiffStatus" class="font-semibold text-slate-800">กำลังตรวจสอบ...</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">ผู้ใช้ปัจจุบัน:</span>
+            <span id="settingOperator" class="font-semibold text-slate-800">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">จำนวนสมาชิกในเครื่อง:</span>
+            <span id="settingMemberCount" class="font-semibold font-inter text-slate-800">0</span>
+          </div>
+        </div>
+
+        <form id="settingsForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">LINE LIFF ID</label>
+            <input type="text" id="inputLiffId" placeholder="เช่น 2000000000-xxxxxxxx" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+            <p class="text-[11px] text-slate-400 mt-1">สร้างจาก LINE Developers Console &gt; LIFF (ใส่ Endpoint URL ของ GitHub Pages)</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Apps Script Web App URL (/exec)</label>
+            <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-bold transition">บันทึกการตั้งค่าและซิงก์ใหม่</button>
+            <button type="button" id="btnExportCsv" class="px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100 transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>CSV</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== BOTTOM NAVIGATION (MOBILE LINE STYLE) ==================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] safe-bottom">
+    <div class="max-w-2xl mx-auto grid grid-cols-4">
+      <button type="button" data-tab="members" class="nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[#1E3A5F] font-bold">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span class="text-[11px]">สมาชิก</span>
+      </button>
+      <button type="button" data-tab="add" class="nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium">
+        <i data-lucide="user-plus" class="w-5 h-5"></i>
+        <span class="text-[11px]">เพิ่มสมาชิก</span>
+      </button>
+      <button type="button" data-tab="stats" class="nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span class="text-[11px]">สรุปข้อมูล</span>
+      </button>
+      <button type="button" data-tab="settings" class="nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[11px]">ตั้งค่า</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MEMBER DETAIL MODAL (BOTTOM SHEET) ==================== -->
+  <div id="memberDetailModal" class="hidden fixed inset-0 z-50 sheet-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+      <div class="px-5 py-3.5 bg-[#1E3A5F] text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="id-card" class="w-5 h-5 text-amber-300 shrink-0"></i>
+          <h3 class="text-sm font-bold truncate">บัตรข้อมูลสมาชิกศิลปาชีพ</h3>
+        </div>
+        <button type="button" id="btnCloseDetailModal" class="p-1.5 rounded-lg hover:bg-white/15">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="memberDetailBody" class="p-4 overflow-y-auto space-y-3.5"></div>
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 grid grid-cols-3 gap-2 shrink-0">
+        <button type="button" id="btnDetailShare" class="py-2.5 rounded-xl line-green text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+          <span>ส่งเข้า LINE</span>
+        </button>
+        <button type="button" id="btnDetailEdit" class="py-2.5 rounded-xl bg-[#1E3A5F] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          <span>แก้ไข</span>
+        </button>
+        <button type="button" id="btnDetailDelete" class="py-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>ลบ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN PASSWORD DELETE MODAL ==================== -->
+  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 sheet-backdrop flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden animate-slide-up">
+      <div class="px-5 py-3.5 bg-rose-600 text-white flex items-center justify-between">
+        <h3 class="text-sm font-bold flex items-center gap-2">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          <span>ยืนยันการลบข้อมูลสมาชิก</span>
+        </h3>
+        <button type="button" id="btnCancelDeleteModal" class="p-1 rounded-lg hover:bg-white/15">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="deleteConfirmForm" class="p-4 space-y-3">
+        <p id="deleteTargetDesc" class="text-xs text-slate-600 leading-relaxed"></p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่านผู้ดูแลระบบ *</label>
+          <input type="password" id="deleteAdminPassInput" required placeholder="กรอกรหัสผ่านผู้ดูแลระบบ" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-rose-500 focus:outline-none">
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="btnCancelDeleteBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">ยืนยันการลบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastEl" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-xs font-medium shadow-xl flex items-center gap-2">
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    // ==================== CONFIGURATION ====================
+    // 1. ใส่ LINE LIFF ID ของคุณที่นี่ (สร้างจาก LINE Developers Console)
+    const DEFAULT_LIFF_ID = 'PASTE_YOUR_LINE_LIFF_ID_HERE';
+    // 2. Apps Script Web App Backend URL (เชื่อมต่อชีท NESUPPORT เดิม)
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby1fgnfmFUmLNHTEuxNNANaXfSJgw4hXJ7BYiyvmG-2_YvculCNAl_ZdDkHN0-RVQUxhQ/exec';
+
+    const SAMPLE_MEMBERS = [
+      {
+        _row: 2,
+        'รหัสสมาชิก': 'M0001',
+        'เลขบัตรประชาชน': '3471201195722',
+        'คำนำหน้า': 'นาง',
+        'ชื่อ': 'ศิริวรรณ',
+        'นามสกุล': 'สายแก้ว',
+        'ตำแหน่ง': 'สมาชิก',
+        'แผนก/กลุ่มอาชีพ': 'ทอผ้าไหม',
+        'วดป.เกิด': '14/03/2513',
+        'อายุ': '56',
+        'ที่อยู่': '28 ม.8 บ.กุดนาขาม ต.เจริญศิลป์ อ.เจริญศิลป์ จ.สกลนคร',
+        'สังกัดศูนย์/โครงการฯ': 'ศูนย์ศิลปาชีพบ้านกุดนาขาม',
+        'เบอร์โทรศัพท์': '0930978752',
+        'วดป.เริ่มปฏิบัติงาน': '01/10/2548',
+        'เกรด': 'A',
+        'สถานะการปฎิบัติงาน': 'ปฏิบัติงาน',
+        'รูปภาพสมาชิก': ''
+      },
+      {
+        _row: 3,
+        'รหัสสมาชิก': 'M0002',
+        'เลขบัตรประชาชน': '3471201195692',
+        'คำนำหน้า': 'นาง',
+        'ชื่อ': 'บุญทม',
+        'นามสกุล': 'จำปาเป้า',
+        'ตำแหน่ง': 'สมาชิก',
+        'แผนก/กลุ่มอาชีพ': 'ทอผ้าไหม',
+        'วดป.เกิด': '05/08/2492',
+        'อายุ': '77',
+        'ที่อยู่': '126 ม.8 บ.กุดนาขาม ต.เจริญศิลป์ อ.เจริญศิลป์ จ.สกลนคร',
+        'สังกัดศูนย์/โครงการฯ': 'ศูนย์ศิลปาชีพบ้านกุดนาขาม',
+        'เบอร์โทรศัพท์': '0929197478',
+        'วดป.เริ่มปฏิบัติงาน': '12/06/2542',
+        'เกรด': 'A',
+        'สถานะการปฎิบัติงาน': 'ปฏิบัติงาน',
+        'รูปภาพสมาชิก': ''
+      },
+      {
+        _row: 4,
+        'รหัสสมาชิก': 'M0003',
+        'เลขบัตรประชาชน': '3471201195285',
+        'คำนำหน้า': 'นาง',
+        'ชื่อ': 'ชาตี',
+        'นามสกุล': 'เมืองพราม',
+        'ตำแหน่ง': 'สมาชิก',
+        'แผนก/กลุ่มอาชีพ': 'ปักผ้า',
+        'วดป.เกิด': '20/01/2496',
+        'อายุ': '73',
+        'ที่อยู่': '117 ม.8 บ.กุดนาขาม ต.เจริญศิลป์ อ.เจริญศิลป์ จ.สกลนคร',
+        'สังกัดศูนย์/โครงการฯ': 'ศูนย์ศิลปาชีพบ้านกุดนาขาม',
+        'เบอร์โทรศัพท์': '0986214531',
+        'วดป.เริ่มปฏิบัติงาน': '01/05/2545',
+        'เกรด': 'B',
+        'สถานะการปฎิบัติงาน': 'ปฏิบัติงาน',
+        'รูปภาพสมาชิก': ''
+      }
+    ];
+
+    const state = {
+      members: SAMPLE_MEMBERS.slice(),
+      centers: ['ศูนย์ศิลปาชีพบ้านกุดนาขาม'],
+      depts: ['ทอผ้าไหม', 'ปักผ้า', 'ทอผ้าฝ้าย', 'จักสาน'],
+      adminPassword: '',
+      activeTab: 'members',
+      statusFilter: '',
+      pageLimit: 30,
+      selectedMember: null,
+      photoBase64: '',
+      liffProfile: null,
+      liffReady: false,
+      connected: false,
+      apiUrl: DEFAULT_API_URL,
+      liffId: DEFAULT_LIFF_ID
+    };
+
+    // ==================== UTILITIES ====================
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+    }
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function normCid(v) {
+      return String(v || '').replace(/[\s\-]+/g, '').trim();
+    }
+    function normalizeThaiPhone(v) {
+      let digits = String(v || '').replace(/[^\d]/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('66') && digits.length >= 11) digits = '0' + digits.slice(2);
+      if (digits.length === 9 && !digits.startsWith('0')) digits = '0' + digits;
+      return digits;
+    }
+    function getFullName(m) {
+      return ((m['คำนำหน้า'] || '') + (m['ชื่อ'] || '') + ' ' + (m['นามสกุล'] || '')).trim();
+    }
+    function getMemberStatus(m) {
+      return String(m['สถานะการปฎิบัติงาน'] || m['สถานะการปฏิบัติงาน'] || 'ปฏิบัติงาน').trim();
+    }
+    let toastTimer = null;
+    function showToast(msg, type) {
+      const el = document.getElementById('toastEl');
+      const txt = document.getElementById('toastText');
+      if (!el || !txt) return;
+      txt.textContent = msg;
+      el.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2.5 rounded-xl text-white text-xs font-medium shadow-xl flex items-center gap-2 ' +
+        (type === 'error' ? 'bg-rose-600' : (type === 'warning' ? 'bg-amber-600' : 'bg-slate-900/95'));
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { el.classList.add('hidden'); }, 3200);
+    }
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(function() { return fallbackCopy(text); });
+      }
+      return Promise.resolve(fallbackCopy(text));
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function calcAgeFromThaiDate(dateStr) {
+      const s = String(dateStr || '').trim();
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (!m) return '';
+      let y = parseInt(m[3], 10);
+      if (y > 2400) y -= 543;
+      const now = new Date();
+      let age = now.getFullYear() - y;
+      const bm = parseInt(m[2], 10) - 1;
+      const bd = parseInt(m[1], 10);
+      if (now.getMonth() < bm || (now.getMonth() === bm && now.getDate() < bd)) age--;
+      return (age >= 0 && age <= 120) ? String(age) : '';
+    }
+
+    // Minimal deterministic QR-like SVG for Citizen ID display on Digital Card
+    function buildSimpleQrSvg(text) {
+      const s = String(text || '0000000000000');
+      const size = 21;
+      let hash = 2166136261;
+      for (let i = 0; i < s.length; i++) {
+        hash ^= s.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const rects = [];
+      const drawFinder = function(ox, oy) {
+        for (let y = 0; y < 7; y++) {
+          for (let x = 0; x < 7; x++) {
+            const on = (x === 0 || x === 6 || y === 0 || y === 6 || (x >= 2 && x <= 4 && y >= 2 && y <= 4));
+            if (on) rects.push('<rect x="' + (ox + x) + '" y="' + (oy + y) + '" width="1" height="1" fill="#1E293B"/>');
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(size - 7, 0);
+      drawFinder(0, size - 7);
+      let seed = hash >>> 0;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const inFinder = (x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8);
+          if (inFinder) continue;
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          if ((seed >>> 29) & 1) {
+            rects.push('<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="#1E293B"/>');
+          }
+        }
+      }
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" class="w-20 h-20 bg-white p-1 rounded-lg border border-slate-200">' + rects.join('') + '</svg>';
+    }
+
+    // ==================== API LAYER (APPS SCRIPT BACKEND) ====================
+    function loadSavedConfig() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qApi = params.get('api');
+        const qLiff = params.get('liffId');
+        if (qApi && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(qApi.trim())) {
+          safeSetStorage('line_mem_api_url', qApi.trim());
+        }
+        if (qLiff && qLiff.trim()) {
+          safeSetStorage('line_mem_liff_id', qLiff.trim());
+        }
+      } catch (e) {}
+      const sApi = safeGetStorage('line_mem_api_url').trim();
+      const sLiff = safeGetStorage('line_mem_liff_id').trim();
+      state.apiUrl = sApi || DEFAULT_API_URL;
+      state.liffId = sLiff || DEFAULT_LIFF_ID;
+      document.getElementById('inputApiUrl').value = state.apiUrl;
+      document.getElementById('inputLiffId').value = state.liffId === 'PASTE_YOUR_LINE_LIFF_ID_HERE' ? '' : state.liffId;
+    }
+
+    async function callGasRpc(action, args) {
+      if (!state.apiUrl || !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(state.apiUrl)) {
+        throw new Error('ยังไม่ได้ตั้งค่า Apps Script URL');
+      }
+      let resp;
+      if (action === 'getAllData' && (!args || args.length === 0)) {
+        resp = await fetch(state.apiUrl + '?action=getAllData&_t=' + Date.now(), { method: 'GET', redirect: 'follow' });
+      } else {
+        resp = await fetch(state.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: action, args: args || [] }),
+          redirect: 'follow'
+        });
+      }
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const json = await resp.json();
+      if (json && json.ok === false) throw new Error(json.error || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
+      return (json && Object.prototype.hasOwnProperty.call(json, 'data')) ? json.data : json;
+    }
+
+    function setSyncStatus(connected, text) {
+      state.connected = connected;
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncText');
+      if (dot) dot.className = 'w-2 h-2 rounded-full inline-block ' + (connected ? 'bg-emerald-400' : 'bg-amber-400');
+      if (txt) txt.textContent = text;
+    }
+
+    async function syncFromBackend(silent) {
+      const icon = document.getElementById('refreshIcon');
+      if (icon) icon.classList.add('animate-spin');
+      setSyncStatus(false, 'กำลังซิงก์ข้อมูล...');
+      try {
+        const res = await callGasRpc('getAllData', []);
+        if (res && Array.isArray(res.members)) {
+          state.members = res.members;
+          if (res.adminPassword) state.adminPassword = String(res.adminPassword);
+          const centerSet = new Set((res.settings && Array.isArray(res.settings.centers)) ? res.settings.centers : []);
+          const deptSet = new Set((res.settings && Array.isArray(res.settings.depts)) ? res.settings.depts : []);
+          state.members.forEach(function(m) {
+            if (m['สังกัดศูนย์/โครงการฯ']) centerSet.add(String(m['สังกัดศูนย์/โครงการฯ']).trim());
+            if (m['แผนก/กลุ่มอาชีพ']) deptSet.add(String(m['แผนก/กลุ่มอาชีพ']).trim());
+          });
+          state.centers = Array.from(centerSet).filter(Boolean).sort();
+          state.depts = Array.from(deptSet).filter(Boolean).sort();
+          safeSetStorage('line_mem_cache', JSON.stringify({ members: state.members, centers: state.centers, depts: state.depts }));
+          setSyncStatus(true, 'เชื่อมต่อ Google Sheets (' + state.members.length + ' คน)');
+          populateSelects();
+          renderAll();
+          if (!silent) showToast('ซิงก์ข้อมูลสมาชิก ' + state.members.length + ' รายการเรียบร้อย');
+        }
+      } catch (err) {
+        const cached = safeGetStorage('line_mem_cache');
+        if (cached) {
+          try {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed.members) && parsed.members.length > 0) {
+              state.members = parsed.members;
+              if (Array.isArray(parsed.centers)) state.centers = parsed.centers;
+              if (Array.isArray(parsed.depts)) state.depts = parsed.depts;
+            }
+          } catch (e) {}
+        }
+        setSyncStatus(false, 'โหมดข้อมูลตัวอย่าง / แคชในเครื่อง');
+        populateSelects();
+        renderAll();
+        if (!silent) showToast('ไม่สามารถเชื่อมต่อ Apps Script ได้ (แสดงข้อมูลสำรอง)', 'warning');
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    // ==================== LINE LIFF INIT ====================
+    async function initLineLiff() {
+      const statusEl = document.getElementById('settingLiffStatus');
+      const opEl = document.getElementById('settingOperator');
+      if (typeof liff === 'undefined' || !state.liffId || state.liffId === 'PASTE_YOUR_LINE_LIFF_ID_HERE') {
+        if (statusEl) statusEl.textContent = 'ยังไม่ได้ตั้งค่า LIFF ID (ใช้งานโหมดเว็บ)';
+        if (opEl) opEl.textContent = 'ผู้ใช้งานเว็บ';
+        return;
+      }
+      try {
+        await liff.init({ liffId: state.liffId });
+        state.liffReady = true;
+        if (liff.isLoggedIn()) {
+          const prof = await liff.getProfile();
+          state.liffProfile = prof;
+          const badge = document.getElementById('lineProfileBadge');
+          const av = document.getElementById('lineProfileAvatar');
+          const nm = document.getElementById('lineProfileName');
+          if (badge) badge.classList.remove('hidden');
+          if (nm) nm.textContent = prof.displayName || 'LINE';
+          if (av && prof.pictureUrl) {
+            av.src = prof.pictureUrl;
+            av.classList.remove('hidden');
+          }
+          if (statusEl) statusEl.textContent = liff.isInClient() ? 'เชื่อมต่อ LINE App แล้ว' : 'ล็อกอิน LINE บนเบราว์เซอร์แล้ว';
+          if (opEl) opEl.textContent = prof.displayName || prof.userId;
+        } else {
+          if (statusEl) statusEl.textContent = 'พร้อมเชื่อมต่อ LINE (ยังไม่ล็อกอิน)';
+          if (opEl) opEl.textContent = 'ผู้ใช้งานเว็บ';
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'โหมดเว็บ (LIFF ไม่พร้อมใช้งาน)';
+        if (opEl) opEl.textContent = 'ผู้ใช้งานเว็บ';
+      }
+    }
+
+    // ==================== POPULATE DROPDOWNS ====================
+    function populateSelects() {
+      const fill = function(id, list, firstLabel) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const cur = el.value;
+        el.innerHTML = '<option value="">' + escapeHtml(firstLabel) + '</option>' +
+          list.map(function(v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }).join('');
+        if (cur && list.indexOf(cur) !== -1) el.value = cur;
+      };
+      fill('filterCenter', state.centers, 'ทุกศูนย์/โครงการฯ');
+      fill('filterDept', state.depts, 'ทุกแผนก/กลุ่มอาชีพ');
+      fill('fCenter', state.centers, '-- เลือกศูนย์/โครงการฯ --');
+      fill('fDept', state.depts, '-- เลือกแผนก/กลุ่ม --');
+    }
+
+    // ==================== RENDERING ====================
+    function getFilteredMembers() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const cF = document.getElementById('filterCenter').value;
+      const dF = document.getElementById('filterDept').value;
+      const sF = state.statusFilter;
+      return state.members.filter(function(m) {
+        if (cF && String(m['สังกัดศูนย์/โครงการฯ'] || '').trim() !== cF) return false;
+        if (dF && String(m['แผนก/กลุ่มอาชีพ'] || '').trim() !== dF) return false;
+        if (sF && getMemberStatus(m) !== sF) return false;
+        if (q) {
+          const hay = [
+            getFullName(m), m['รหัสสมาชิก'], m['เลขบัตรประชาชน'],
+            m['เบอร์โทรศัพท์'], m['สังกัดศูนย์/โครงการฯ'], m['แผนก/กลุ่มอาชีพ'], m['ที่อยู่']
+          ].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderMembers() {
+      const filtered = getFilteredMembers();
+      const activeCount = state.members.filter(function(m) { return getMemberStatus(m) === 'ปฏิบัติงาน'; }).length;
+      document.getElementById('kpiTotal').textContent = state.members.length.toLocaleString();
+      document.getElementById('kpiActive').textContent = activeCount.toLocaleString();
+      document.getElementById('kpiFiltered').textContent = filtered.length.toLocaleString();
+      document.getElementById('settingMemberCount').textContent = state.members.length.toLocaleString() + ' คน';
+
+      const container = document.getElementById('memberListContainer');
+      const loadMoreWrap = document.getElementById('loadMoreWrap');
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 text-sm">ไม่พบข้อมูลสมาชิกที่ตรงกับเงื่อนไข</div>';
+        loadMoreWrap.classList.add('hidden');
+        return;
+      }
+
+      const slice = filtered.slice(0, state.pageLimit);
+      container.innerHTML = slice.map(function(m) {
+        const idx = state.members.indexOf(m);
+        const fullName = getFullName(m) || '-';
+        const status = getMemberStatus(m);
+        const statusCls = status === 'ปฏิบัติงาน'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : (status === 'พ้นสภาพ' || status === 'เสียชีวิต' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200');
+        const photo = String(m['รูปภาพสมาชิก'] || '').trim();
+        const phone = normalizeThaiPhone(m['เบอร์โทรศัพท์'] || '');
+        const avatarHtml = photo
+          ? '<img src="' + escapeHtml(photo) + '" alt="" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100">'
+          : '<div class="w-12 h-12 rounded-xl bg-[#1E3A5F]/10 text-[#1E3A5F] font-bold text-base flex items-center justify-center shrink-0">' + escapeHtml((m['ชื่อ'] || '?').slice(0, 1)) + '</div>';
+
+        return '<div data-member-idx="' + idx + '" class="member-card bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm hover:border-[#1E3A5F]/40 active:scale-[0.99] transition cursor-pointer flex items-center gap-3">' +
+          avatarHtml +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="font-bold text-sm text-slate-900 truncate">' + escapeHtml(fullName) + '</div>' +
+              '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ' + statusCls + '">' + escapeHtml(status) + '</span>' +
+            '</div>' +
+            '<div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">' +
+              '<span class="font-inter font-semibold text-[#1E3A5F]">#' + escapeHtml(m['รหัสสมาชิก'] || '-') + '</span>' +
+              '<span>• ' + escapeHtml(m['แผนก/กลุ่มอาชีพ'] || '-') + '</span>' +
+              (m['เกรด'] ? '<span class="px-1.5 py-0 rounded bg-amber-100 text-amber-800 font-inter font-bold text-[10px]">เกรด ' + escapeHtml(m['เกรด']) + '</span>' : '') +
+            '</div>' +
+            '<div class="text-[11px] text-slate-400 truncate mt-0.5">' + escapeHtml(m['สังกัดศูนย์/โครงการฯ'] || 'ไม่ระบุศูนย์/โครงการฯ') + '</div>' +
+          '</div>' +
+          (phone ? '<a href="tel:' + escapeHtml(phone) + '" data-stop-card="1" title="โทรหาสมาชิก" class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 hover:bg-emerald-100 transition"><i data-lucide="phone" class="w-4 h-4"></i></a>' : '') +
+        '</div>';
+      }).join('');
+
+      if (filtered.length > state.pageLimit) {
+        loadMoreWrap.classList.remove('hidden');
+        document.getElementById('btnLoadMore').textContent = 'แสดงเพิ่มเติม (' + slice.length + ' / ' + filtered.length + ' คน)';
+      } else {
+        loadMoreWrap.classList.add('hidden');
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function renderStats() {
+      const total = state.members.length || 1;
+      const statusCounts = {};
+      const centerCounts = {};
+      const deptCounts = {};
+      state.members.forEach(function(m) {
+        const st = getMemberStatus(m) || 'ไม่ระบุ';
+        const ct = String(m['สังกัดศูนย์/โครงการฯ'] || 'ไม่ระบุศูนย์/โครงการฯ').trim();
+        const dp = String(m['แผนก/กลุ่มอาชีพ'] || 'ไม่ระบุแผนก').trim();
+        statusCounts[st] = (statusCounts[st] || 0) + 1;
+        centerCounts[ct] = (centerCounts[ct] || 0) + 1;
+        deptCounts[dp] = (deptCounts[dp] || 0) + 1;
+      });
+
+      const statusOrder = ['ปฏิบัติงาน', 'ไม่ปฏิบัติงาน', 'พ้นสภาพ', 'เสียชีวิต'];
+      document.getElementById('statsStatusGrid').innerHTML = statusOrder.map(function(st) {
+        const cnt = statusCounts[st] || 0;
+        const color = st === 'ปฏิบัติงาน' ? 'text-emerald-600 bg-emerald-50 border-emerald-100' : (st === 'ไม่ปฏิบัติงาน' ? 'text-amber-600 bg-amber-50 border-amber-100' : 'text-rose-600 bg-rose-50 border-rose-100');
+        return '<div class="rounded-xl p-2.5 border ' + color + '">' +
+          '<div class="text-[11px] font-medium">' + escapeHtml(st) + '</div>' +
+          '<div class="text-lg font-bold font-inter mt-0.5">' + cnt.toLocaleString() + '</div>' +
+        '</div>';
+      }).join('');
+
+      const renderBars = function(elId, mapObj, barColor) {
+        const entries = Object.entries(mapObj).sort(function(a, b) { return b[1] - a[1]; });
+        const el = document.getElementById(elId);
+        if (!entries.length) { el.innerHTML = '<div class="text-xs text-slate-400">ยังไม่มีข้อมูล</div>'; return; }
+        el.innerHTML = entries.map(function(pair) {
+          const pct = Math.round((pair[1] / total) * 100);
+          return '<div class="space-y-1">' +
+            '<div class="flex justify-between text-xs gap-2"><span class="text-slate-700 truncate">' + escapeHtml(pair[0]) + '</span><span class="font-inter font-semibold text-slate-900 shrink-0">' + pair[1].toLocaleString() + ' คน (' + pct + '%)</span></div>' +
+            '<div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ' + barColor + '" style="width:' + pct + '%"></div></div>' +
+          '</div>';
+        }).join('');
+      };
+      renderBars('statsByCenter', centerCounts, 'bg-[#1E3A5F]');
+      renderBars('statsByDept', deptCounts, 'bg-amber-500');
+    }
+
+    function renderAll() {
+      renderMembers();
+      renderStats();
+    }
+
+    // ==================== MEMBER DETAIL MODAL ====================
+    function openMemberDetail(idx) {
+      const m = state.members[idx];
+      if (!m) return;
+      state.selectedMember = { index: idx, data: m };
+      const fullName = getFullName(m) || '-';
+      const photo = String(m['รูปภาพสมาชิก'] || '').trim();
+      const phone = normalizeThaiPhone(m['เบอร์โทรศัพท์'] || '');
+      const status = getMemberStatus(m);
+      const cid = String(m['เลขบัตรประชาชน'] || '-');
+
+      const avatarHtml = photo
+        ? '<img src="' + escapeHtml(photo) + '" alt="" class="w-20 h-24 rounded-xl object-cover border-2 border-white shadow shrink-0 bg-slate-100">'
+        : '<div class="w-20 h-24 rounded-xl bg-[#1E3A5F] text-white font-bold text-2xl flex items-center justify-center shrink-0 shadow">' + escapeHtml((m['ชื่อ'] || '?').slice(0, 1)) + '</div>';
+
+      const row = function(label, val) {
+        return '<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-xs">' +
+          '<span class="text-slate-500 shrink-0">' + escapeHtml(label) + '</span>' +
+          '<span class="text-slate-800 font-medium text-right">' + escapeHtml(val || '-') + '</span>' +
+        '</div>';
+      };
+
+      document.getElementById('memberDetailBody').innerHTML =
+        '<div class="bg-gradient-to-br from-[#1E3A5F] to-[#2B5282] text-white rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">' +
+          avatarHtml +
+          '<div class="flex-1 min-w-0 space-y-1">' +
+            '<div class="text-[11px] text-amber-300 font-semibold font-inter">รหัสสมาชิก #' + escapeHtml(m['รหัสสมาชิก'] || '-') + '</div>' +
+            '<div class="text-base font-bold leading-snug">' + escapeHtml(fullName) + '</div>' +
+            '<div class="text-xs text-slate-200 truncate">' + escapeHtml(m['สังกัดศูนย์/โครงการฯ'] || '-') + '</div>' +
+            '<div class="inline-flex items-center gap-1.5 pt-0.5">' +
+              '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15">' + escapeHtml(m['แผนก/กลุ่มอาชีพ'] || '-') + '</span>' +
+              '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/20 text-emerald-200">' + escapeHtml(status) + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between gap-3">' +
+          '<div class="space-y-1 min-w-0">' +
+            '<div class="text-[11px] text-slate-500">เลขประจำตัวประชาชน</div>' +
+            '<div class="text-sm font-bold font-inter text-slate-900 tracking-wide">' + escapeHtml(cid) + '</div>' +
+            (phone ? '<a href="tel:' + escapeHtml(phone) + '" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 font-inter"><i data-lucide="phone" class="w-3.5 h-3.5"></i>' + escapeHtml(phone) + '</a>' : '<div class="text-xs text-slate-400">ไม่มีเบอร์โทรศัพท์</div>') +
+          '</div>' +
+          buildSimpleQrSvg(normCid(cid)) +
+        '</div>' +
+        '<div class="px-1">' +
+          row('ตำแหน่ง', m['ตำแหน่ง']) +
+          row('วันเดือนปีเกิด', m['วดป.เกิด']) +
+          row('อายุ', m['อายุ'] ? m['อายุ'] + ' ปี' : '-') +
+          row('วันเริ่มปฏิบัติงาน', m['วดป.เริ่มปฏิบัติงาน']) +
+          row('เกรดฝีมือ', m['เกรด']) +
+          '<div class="py-2 text-xs"><div class="text-slate-500 mb-0.5">ที่อยู่</div><div class="text-slate-800 font-medium leading-relaxed">' + escapeHtml(m['ที่อยู่'] || '-') + '</div></div>' +
+        '</div>';
+
+      document.getElementById('memberDetailModal').classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function formatMemberShareText(m) {
+      return [
+        '📋 ข้อมูลสมาชิกศิลปาชีพ',
+        'รหัสสมาชิก: ' + (m['รหัสสมาชิก'] || '-'),
+        'ชื่อ-สกุล: ' + getFullName(m),
+        'เลขบัตรประชาชน: ' + (m['เลขบัตรประชาชน'] || '-'),
+        'สังกัด: ' + (m['สังกัดศูนย์/โครงการฯ'] || '-'),
+        'แผนก/กลุ่ม: ' + (m['แผนก/กลุ่มอาชีพ'] || '-'),
+        'เบอร์โทร: ' + (normalizeThaiPhone(m['เบอร์โทรศัพท์']) || '-'),
+        'ที่อยู่: ' + (m['ที่อยู่'] || '-'),
+        'สถานะ: ' + getMemberStatus(m)
+      ].join('\n');
+    }
+
+    async function shareTextToLine(text) {
+      if (state.liffReady && typeof liff !== 'undefined' && liff.isLoggedIn() && liff.isApiAvailable('shareTargetPicker')) {
+        try {
+          const res = await liff.shareTargetPicker([{ type: 'text', text: text }]);
+          if (res) { showToast('ส่งข้อมูลเข้าแชท LINE เรียบร้อยแล้ว'); return; }
+        } catch (e) {}
+      }
+      await copyTextToClipboard(text);
+      showToast('คัดลอกข้อความแล้ว สามารถวางส่งในแชท LINE ได้ทันที');
+    }
+
+    // ==================== ADD / EDIT FORM ====================
+    function generateNextMemberCode() {
+      let maxNum = 0;
+      state.members.forEach(function(m) {
+        const match = String(m['รหัสสมาชิก'] || '').match(/(\d+)$/);
+        if (match) maxNum = Math.max(maxNum, parseInt(match[1], 10));
+      });
+      return 'M' + String(maxNum + 1).padStart(4, '0');
+    }
+
+    function resetMemberForm() {
+      document.getElementById('memberForm').reset();
+      document.getElementById('editMemberRow').value = '';
+      document.getElementById('editMemberIndex').value = '-1';
+      document.getElementById('existingPhotoUrl').value = '';
+      state.photoBase64 = '';
+      document.getElementById('formPhotoPreview').classList.add('hidden');
+      document.getElementById('formPhotoPlaceholder').classList.remove('hidden');
+      document.getElementById('btnRemovePhoto').classList.add('hidden');
+      document.getElementById('formTitle').textContent = 'ลงทะเบียนสมาชิกใหม่';
+      document.getElementById('btnSubmitText').textContent = 'บันทึกข้อมูลสมาชิก';
+      document.getElementById('fCode').value = generateNextMemberCode();
+      checkDuplicateMember();
+    }
+
+    function openEditMember(idx) {
+      const m = state.members[idx];
+      if (!m) return;
+      document.getElementById('memberDetailModal').classList.add('hidden');
+      switchTab('add');
+      document.getElementById('editMemberRow').value = m._row ? String(m._row) : '';
+      document.getElementById('editMemberIndex').value = String(idx);
+      document.getElementById('existingPhotoUrl').value = m['รูปภาพสมาชิก'] || '';
+      state.photoBase64 = '';
+      document.getElementById('formTitle').textContent = 'แก้ไขข้อมูลสมาชิก #' + (m['รหัสสมาชิก'] || '');
+      document.getElementById('btnSubmitText').textContent = 'บันทึกการแก้ไข';
+
+      document.getElementById('fCode').value = m['รหัสสมาชิก'] || '';
+      document.getElementById('fCid').value = m['เลขบัตรประชาชน'] || '';
+      document.getElementById('fPrefix').value = m['คำนำหน้า'] || 'นาง';
+      document.getElementById('fFirstName').value = m['ชื่อ'] || '';
+      document.getElementById('fLastName').value = m['นามสกุล'] || '';
+      document.getElementById('fCenter').value = m['สังกัดศูนย์/โครงการฯ'] || '';
+      document.getElementById('fDept').value = m['แผนก/กลุ่มอาชีพ'] || '';
+      document.getElementById('fPhone').value = normalizeThaiPhone(m['เบอร์โทรศัพท์'] || '');
+      document.getElementById('fPosition').value = m['ตำแหน่ง'] || '';
+      document.getElementById('fBirthDate').value = m['วดป.เกิด'] || '';
+      document.getElementById('fAge').value = m['อายุ'] || '';
+      document.getElementById('fAddress').value = m['ที่อยู่'] || '';
+      document.getElementById('fStartDate').value = m['วดป.เริ่มปฏิบัติงาน'] || '';
+      document.getElementById('fGrade').value = m['เกรด'] || '';
+      document.getElementById('fStatus').value = getMemberStatus(m);
+
+      const photo = String(m['รูปภาพสมาชิก'] || '').trim();
+      if (photo) {
+        document.getElementById('formPhotoPreview').src = photo;
+        document.getElementById('formPhotoPreview').classList.remove('hidden');
+        document.getElementById('formPhotoPlaceholder').classList.add('hidden');
+        document.getElementById('btnRemovePhoto').classList.remove('hidden');
+      } else {
+        document.getElementById('formPhotoPreview').classList.add('hidden');
+        document.getElementById('formPhotoPlaceholder').classList.remove('hidden');
+        document.getElementById('btnRemovePhoto').classList.add('hidden');
+      }
+      checkDuplicateMember();
+    }
+
+    function checkDuplicateMember() {
+      const editIdx = parseInt(document.getElementById('editMemberIndex').value, 10);
+      const code = document.getElementById('fCode').value.trim().toLowerCase();
+      const cid = normCid(document.getElementById('fCid').value);
+      const dupBox = document.getElementById('dupAlertBox');
+      const dupTxt = document.getElementById('dupAlertText');
+      const btnSub = document.getElementById('btnSubmitMember');
+
+      let msg = '';
+      for (let i = 0; i < state.members.length; i++) {
+        if (i === editIdx) continue;
+        const m = state.members[i];
+        const mCode = String(m['รหัสสมาชิก'] || '').trim().toLowerCase();
+        const mCid = normCid(m['เลขบัตรประชาชน']);
+        if (code && mCode && code === mCode) {
+          msg = 'รหัสสมาชิก "' + m['รหัสสมาชิก'] + '" มีอยู่ในระบบแล้ว (' + getFullName(m) + ')';
+          break;
+        }
+        if (cid && cid.length >= 13 && mCid && cid === mCid) {
+          msg = 'เลขบัตรประชาชนนี้ลงทะเบียนไว้แล้วในชื่อ ' + getFullName(m) + ' (#' + (m['รหัสสมาชิก'] || '-') + ')';
+          break;
+        }
+      }
+      if (msg) {
+        dupTxt.textContent = msg;
+        dupBox.classList.remove('hidden');
+        btnSub.disabled = true;
+        btnSub.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        dupBox.classList.add('hidden');
+        btnSub.disabled = false;
+        btnSub.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+      return !!msg;
+    }
+
+    function compressImageFile(file) {
+      return new Promise(function(resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const img = new Image();
+          img.onload = function() {
+            const maxDim = 600;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ==================== TAB NAVIGATION ====================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['members', 'add', 'stats', 'settings'].forEach(function(t) {
+        const sec = document.getElementById('view-' + t);
+        if (sec) sec.classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        const active = btn.getAttribute('data-tab') === tabName;
+        btn.className = 'nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 transition ' +
+          (active ? 'text-[#1E3A5F] font-bold' : 'text-slate-400 font-medium');
+      });
+      if (tabName === 'add' && document.getElementById('editMemberIndex').value === '-1' && !document.getElementById('fCode').value) {
+        document.getElementById('fCode').value = generateNextMemberCode();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== CSV EXPORT ====================
+    function exportMembersCsv() {
+      const headers = ['รหัสสมาชิก', 'เลขบัตรประชาชน', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ตำแหน่ง', 'แผนก/กลุ่มอาชีพ', 'วดป.เกิด', 'อายุ', 'ที่อยู่', 'สังกัดศูนย์/โครงการฯ', 'เบอร์โทรศัพท์', 'วดป.เริ่มปฏิบัติงาน', 'เกรด', 'สถานะการปฎิบัติงาน'];
+      const rows = [headers].concat(state.members.map(function(m) {
+        return headers.map(function(h) { return '"' + String(m[h] || '').replace(/"/g, '""') + '"'; });
+      }));
+      const csv = '\uFEFF' + rows.map(function(r) { return r.join(','); }).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'members_nesupport.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว');
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    document.addEventListener('DOMContentLoaded', function() {
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      loadSavedConfig();
+      populateSelects();
+      renderAll();
+
+      // Nav tabs
+      document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          const target = btn.getAttribute('data-tab');
+          if (target === 'add' && state.activeTab !== 'add') resetMemberForm();
+          switchTab(target);
+        });
+      });
+
+      // Refresh
+      document.getElementById('btnRefreshData').addEventListener('click', function() { syncFromBackend(false); });
+
+      // Search & Filters
+      const searchEl = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('btnClearSearch');
+      searchEl.addEventListener('input', function() {
+        clearBtn.classList.toggle('hidden', !searchEl.value);
+        state.pageLimit = 30;
+        renderMembers();
+      });
+      clearBtn.addEventListener('click', function() {
+        searchEl.value = '';
+        clearBtn.classList.add('hidden');
+        state.pageLimit = 30;
+        renderMembers();
+      });
+      document.getElementById('filterCenter').addEventListener('change', function() { state.pageLimit = 30; renderMembers(); });
+      document.getElementById('filterDept').addEventListener('change', function() { state.pageLimit = 30; renderMembers(); });
+      document.querySelectorAll('.status-chip').forEach(function(chip) {
+        chip.addEventListener('click', function() {
+          state.statusFilter = chip.getAttribute('data-status') || '';
+          document.querySelectorAll('.status-chip').forEach(function(c) {
+            const on = (c.getAttribute('data-status') || '') === state.statusFilter;
+            c.className = 'status-chip px-3 py-1 rounded-full text-xs shrink-0 transition ' +
+              (on ? 'font-semibold bg-[#1E3A5F] text-white' : 'font-medium bg-slate-100 text-slate-600');
+          });
+          state.pageLimit = 30;
+          renderMembers();
+        });
+      });
+
+      document.getElementById('btnLoadMore').addEventListener('click', function() {
+        state.pageLimit += 30;
+        renderMembers();
+      });
+
+      // Delegated click on member cards
+      document.getElementById('memberListContainer').addEventListener('click', function(e) {
+        if (e.target.closest('[data-stop-card="1"]')) return;
+        const card = e.target.closest('.member-card');
+        if (!card) return;
+        const idx = parseInt(card.getAttribute('data-member-idx'), 10);
+        if (!isNaN(idx)) openMemberDetail(idx);
+      });
+
+      // Detail modal buttons
+      document.getElementById('btnCloseDetailModal').addEventListener('click', function() {
+        document.getElementById('memberDetailModal').classList.add('hidden');
+      });
+      document.getElementById('memberDetailModal').addEventListener('click', function(e) {
+        if (e.target === this) this.classList.add('hidden');
+      });
+      document.getElementById('btnDetailShare').addEventListener('click', function() {
+        if (!state.selectedMember) return;
+        shareTextToLine(formatMemberShareText(state.selectedMember.data));
+      });
+      document.getElementById('btnDetailEdit').addEventListener('click', function() {
+        if (!state.selectedMember) return;
+        openEditMember(state.selectedMember.index);
+      });
+      document.getElementById('btnDetailDelete').addEventListener('click', function() {
+        if (!state.selectedMember) return;
+        const m = state.selectedMember.data;
+        document.getElementById('deleteTargetDesc').textContent = 'ต้องการลบข้อมูลของ ' + getFullName(m) + ' (รหัส #' + (m['รหัสสมาชิก'] || '-') + ') ออกจากฐานข้อมูลใช่หรือไม่?';
+        document.getElementById('deleteAdminPassInput').value = '';
+        document.getElementById('deleteConfirmModal').classList.remove('hidden');
+      });
+
+      // Delete confirm modal
+      const closeDelModal = function() { document.getElementById('deleteConfirmModal').classList.add('hidden'); };
+      document.getElementById('btnCancelDeleteModal').addEventListener('click', closeDelModal);
+      document.getElementById('btnCancelDeleteBtn').addEventListener('click', closeDelModal);
+      document.getElementById('deleteConfirmForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        if (!state.selectedMember) return;
+        const pass = document.getElementById('deleteAdminPassInput').value.trim();
+        const m = state.selectedMember.data;
+        const idx = state.selectedMember.index;
+        try {
+          if (state.connected) {
+            await callGasRpc('deleteMember', [m['รหัสสมาชิก'], pass]);
+          }
+          state.members.splice(idx, 1);
+          closeDelModal();
+          document.getElementById('memberDetailModal').classList.add('hidden');
+          renderAll();
+          showToast('ลบข้อมูลสมาชิกเรียบร้อยแล้ว');
+        } catch (err) {
+          showToast('ลบไม่สำเร็จ: ' + (err.message || 'รหัสผ่านไม่ถูกต้อง'), 'error');
+        }
+      });
+
+      // Form photo & duplicate validation
+      document.getElementById('formPhotoInput').addEventListener('change', async function(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const b64 = await compressImageFile(file);
+          state.photoBase64 = b64;
+          document.getElementById('formPhotoPreview').src = b64;
+          document.getElementById('formPhotoPreview').classList.remove('hidden');
+          document.getElementById('formPhotoPlaceholder').classList.add('hidden');
+          document.getElementById('btnRemovePhoto').classList.remove('hidden');
+        } catch (err) {
+          showToast('ไม่สามารถอ่านไฟล์รูปภาพได้', 'error');
+        }
+      });
+      document.getElementById('btnRemovePhoto').addEventListener('click', function() {
+        state.photoBase64 = '';
+        document.getElementById('existingPhotoUrl').value = '';
+        document.getElementById('formPhotoInput').value = '';
+        document.getElementById('formPhotoPreview').classList.add('hidden');
+        document.getElementById('formPhotoPlaceholder').classList.remove('hidden');
+        this.classList.add('hidden');
+      });
+      document.getElementById('fCode').addEventListener('input', checkDuplicateMember);
+      document.getElementById('fCid').addEventListener('input', checkDuplicateMember);
+      document.getElementById('fBirthDate').addEventListener('blur', function() {
+        const age = calcAgeFromThaiDate(this.value);
+        if (age && !document.getElementById('fAge').value) document.getElementById('fAge').value = age;
+      });
+      document.getElementById('btnResetForm').addEventListener('click', resetMemberForm);
+
+      // Form Submit
+      document.getElementById('memberForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        if (checkDuplicateMember()) return;
+        const btnSub = document.getElementById('btnSubmitMember');
+        const btnTxt = document.getElementById('btnSubmitText');
+        const editIdx = parseInt(document.getElementById('editMemberIndex').value, 10);
+        const editRowVal = parseInt(document.getElementById('editMemberRow').value, 10);
+
+        const rec = {
+          'รหัสสมาชิก': document.getElementById('fCode').value.trim(),
+          'เลขบัตรประชาชน': normCid(document.getElementById('fCid').value),
+          'คำนำหน้า': document.getElementById('fPrefix').value,
+          'ชื่อ': document.getElementById('fFirstName').value.trim(),
+          'นามสกุล': document.getElementById('fLastName').value.trim(),
+          'ตำแหน่ง': document.getElementById('fPosition').value.trim(),
+          'แผนก/กลุ่มอาชีพ': document.getElementById('fDept').value,
+          'วดป.เกิด': document.getElementById('fBirthDate').value.trim(),
+          'อายุ': document.getElementById('fAge').value.trim(),
+          'ที่อยู่': document.getElementById('fAddress').value.trim(),
+          'สังกัดศูนย์/โครงการฯ': document.getElementById('fCenter').value,
+          'เบอร์โทรศัพท์': normalizeThaiPhone(document.getElementById('fPhone').value),
+          'วดป.เริ่มปฏิบัติงาน': document.getElementById('fStartDate').value.trim(),
+          'เกรด': document.getElementById('fGrade').value,
+          'สถานะการปฎิบัติงาน': document.getElementById('fStatus').value,
+          'รูปภาพสมาชิก': state.photoBase64 || document.getElementById('existingPhotoUrl').value || ''
+        };
+        if (!isNaN(editRowVal) && editRowVal >= 2) rec._row = editRowVal;
+
+        btnSub.disabled = true;
+        btnTxt.textContent = 'กำลังบันทึก...';
+        try {
+          let savedRes = null;
+          if (state.connected) {
+            savedRes = await callGasRpc('saveMember', [rec, editIdx >= 0 ? editIdx : null]);
+            if (savedRes && savedRes.photoUrl) rec['รูปภาพสมาชิก'] = savedRes.photoUrl;
+            if (savedRes && typeof savedRes.row === 'number') rec._row = savedRes.row;
+            const opName = state.liffProfile ? ('LINE: ' + state.liffProfile.displayName) : 'LINE Web';
+            callGasRpc('saveLog', [{
+              timestamp: new Date().toLocaleString('th-TH'),
+              operator: opName,
+              action: editIdx >= 0 ? 'แก้ไขข้อมูล (LINE)' : 'เพิ่มข้อมูล (LINE)',
+              detail: (editIdx >= 0 ? 'แก้ไข' : 'เพิ่ม') + 'สมาชิก #' + rec['รหัสสมาชิก'] + ' ' + getFullName(rec)
+            }]).catch(function() {});
+          }
+          if (editIdx >= 0 && state.members[editIdx]) {
+            state.members[editIdx] = rec;
+          } else {
+            state.members.unshift(rec);
+          }
+          populateSelects();
+          renderAll();
+          resetMemberForm();
+          switchTab('members');
+          showToast(editIdx >= 0 ? 'อัปเดตข้อมูลสมาชิกเรียบร้อยแล้ว' : 'ลงทะเบียนสมาชิกใหม่เรียบร้อยแล้ว');
+        } catch (err) {
+          showToast('บันทึกไม่สำเร็จ: ' + (err.message || 'กรุณาลองใหม่'), 'error');
+        } finally {
+          btnSub.disabled = false;
+          btnTxt.textContent = 'บันทึกข้อมูลสมาชิก';
+        }
+      });
+
+      // Stats copy summary
+      document.getElementById('btnCopyLineSummary').addEventListener('click', function() {
+        const active = state.members.filter(function(m) { return getMemberStatus(m) === 'ปฏิบัติงาน'; }).length;
+        const byCenter = {};
+        state.members.forEach(function(m) {
+          const c = String(m['สังกัดศูนย์/โครงการฯ'] || 'ไม่ระบุ').trim();
+          byCenter[c] = (byCenter[c] || 0) + 1;
+        });
+        const lines = [
+          '📊 สรุปทะเบียนสมาชิกศิลปาชีพ',
+          '• สมาชิกทั้งหมด: ' + state.members.length.toLocaleString() + ' คน',
+          '• สถานะปฏิบัติงาน: ' + active.toLocaleString() + ' คน',
+          '',
+          'จำแนกตามศูนย์/โครงการฯ:'
+        ].concat(Object.entries(byCenter).sort(function(a, b) { return b[1] - a[1]; }).map(function(p) {
+          return '- ' + p[0] + ': ' + p[1].toLocaleString() + ' คน';
+        }));
+        shareTextToLine(lines.join('\n'));
+      });
+
+      // Settings form & Export CSV
+      document.getElementById('settingsForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const newLiff = document.getElementById('inputLiffId').value.trim();
+        const newApi = document.getElementById('inputApiUrl').value.trim();
+        safeSetStorage('line_mem_liff_id', newLiff);
+        safeSetStorage('line_mem_api_url', newApi);
+        state.liffId = newLiff || DEFAULT_LIFF_ID;
+        state.apiUrl = newApi || DEFAULT_API_URL;
+        initLineLiff();
+        syncFromBackend(false);
+      });
+      document.getElementById('btnExportCsv').addEventListener('click', exportMembersCsv);
+
+      // Startup parallel init
+      initLineLiff();
+      syncFromBackend(true);
+    });
+  </script>
+</body>
+</html>
