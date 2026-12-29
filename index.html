@@ -66,22 +66,6 @@
 
     <!-- ===== VIEW 1: MEMBERS LIST ===== -->
     <section id="view-members" class="space-y-3">
-      <!-- KPI Strip -->
-      <div class="grid grid-cols-3 gap-2">
-        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
-          <div class="text-[11px] text-slate-500 font-medium">สมาชิกทั้งหมด</div>
-          <div id="kpiTotal" class="text-xl font-bold text-[#1E3A5F] font-inter mt-0.5">0</div>
-        </div>
-        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
-          <div class="text-[11px] text-slate-500 font-medium">ปฏิบัติงาน</div>
-          <div id="kpiActive" class="text-xl font-bold text-emerald-600 font-inter mt-0.5">0</div>
-        </div>
-        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm">
-          <div class="text-[11px] text-slate-500 font-medium">ตรงเงื่อนไข</div>
-          <div id="kpiFiltered" class="text-xl font-bold text-amber-600 font-inter mt-0.5">0</div>
-        </div>
-      </div>
-
       <!-- Search & Filter Card -->
       <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm space-y-2.5">
         <div class="relative">
@@ -98,12 +82,6 @@
           <select id="filterDept" class="w-full px-2.5 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:border-[#1E3A5F] focus:outline-none">
             <option value="">ทุกแผนก/กลุ่มอาชีพ</option>
           </select>
-        </div>
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5" id="statusFilterChips">
-          <button type="button" data-status="" class="status-chip px-3 py-1 rounded-full text-xs font-semibold bg-[#1E3A5F] text-white shrink-0 transition">ทั้งหมด</button>
-          <button type="button" data-status="ปฏิบัติงาน" class="status-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 shrink-0 transition">ปฏิบัติงาน</button>
-          <button type="button" data-status="ไม่ปฏิบัติงาน" class="status-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 shrink-0 transition">ไม่ปฏิบัติงาน</button>
-          <button type="button" data-status="พ้นสภาพ" class="status-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 shrink-0 transition">พ้นสภาพ</button>
         </div>
       </div>
 
@@ -434,7 +412,7 @@
   <script>
     // ==================== CONFIGURATION ====================
     // 1. ใส่ LINE LIFF ID ของคุณที่นี่ (สร้างจาก LINE Developers Console)
-    const DEFAULT_LIFF_ID = 'PASTE_YOUR_LINE_LIFF_ID_HERE';
+    const DEFAULT_LIFF_ID = '2013478479-01pcD7O7';
     // 2. Apps Script Web App Backend URL (เชื่อมต่อชีท NESUPPORT เดิม)
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby1fgnfmFUmLNHTEuxNNANaXfSJgw4hXJ7BYiyvmG-2_YvculCNAl_ZdDkHN0-RVQUxhQ/exec';
 
@@ -793,10 +771,6 @@
 
     function renderMembers() {
       const filtered = getFilteredMembers();
-      const activeCount = state.members.filter(function(m) { return getMemberStatus(m) === 'ปฏิบัติงาน'; }).length;
-      document.getElementById('kpiTotal').textContent = state.members.length.toLocaleString();
-      document.getElementById('kpiActive').textContent = activeCount.toLocaleString();
-      document.getElementById('kpiFiltered').textContent = filtered.length.toLocaleString();
       document.getElementById('settingMemberCount').textContent = state.members.length.toLocaleString() + ' คน';
 
       const container = document.getElementById('memberListContainer');
@@ -1174,19 +1148,6 @@
       });
       document.getElementById('filterCenter').addEventListener('change', function() { state.pageLimit = 30; renderMembers(); });
       document.getElementById('filterDept').addEventListener('change', function() { state.pageLimit = 30; renderMembers(); });
-      document.querySelectorAll('.status-chip').forEach(function(chip) {
-        chip.addEventListener('click', function() {
-          state.statusFilter = chip.getAttribute('data-status') || '';
-          document.querySelectorAll('.status-chip').forEach(function(c) {
-            const on = (c.getAttribute('data-status') || '') === state.statusFilter;
-            c.className = 'status-chip px-3 py-1 rounded-full text-xs shrink-0 transition ' +
-              (on ? 'font-semibold bg-[#1E3A5F] text-white' : 'font-medium bg-slate-100 text-slate-600');
-          });
-          state.pageLimit = 30;
-          renderMembers();
-        });
-      });
-
       document.getElementById('btnLoadMore').addEventListener('click', function() {
         state.pageLimit += 30;
         renderMembers();
