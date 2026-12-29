@@ -250,18 +250,9 @@
 
     <!-- ===== VIEW 3: SUMMARY STATS ===== -->
     <section id="view-stats" class="hidden space-y-3">
-      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-[#1E3A5F]">สรุปภาพรวมทะเบียนสมาชิก</h2>
-            <p class="text-xs text-slate-500">ข้อมูลล่าสุดจาก Google Sheets (ชีท Data)</p>
-          </div>
-          <button type="button" id="btnCopyLineSummary" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl line-green text-white text-xs font-semibold shadow-sm active:scale-95 transition">
-            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-            <span>คัดลอกส่ง LINE</span>
-          </button>
-        </div>
-        <div id="statsStatusGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+        <h2 class="text-base font-bold text-[#1E3A5F]">สรุปภาพรวมทะเบียนสมาชิก</h2>
+        <p class="text-xs text-slate-500">ข้อมูลล่าสุดจาก Google Sheets (ชีท Data)</p>
       </div>
 
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
@@ -281,54 +272,11 @@
       </div>
     </section>
 
-    <!-- ===== VIEW 4: SETTINGS & LINE LIFF ===== -->
-    <section id="view-settings" class="hidden space-y-3">
-      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
-        <h2 class="text-base font-bold text-[#1E3A5F] flex items-center gap-2">
-          <i data-lucide="settings" class="w-4 h-4 text-amber-600"></i>
-          <span>การเชื่อมต่อ LINE LIFF และ Apps Script</span>
-        </h2>
-
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <span class="text-slate-500">สถานะ LINE LIFF:</span>
-            <span id="settingLiffStatus" class="font-semibold text-slate-800">กำลังตรวจสอบ...</span>
-          </div>
-          <div class="flex justify-between gap-2">
-            <span class="text-slate-500">ผู้ใช้ปัจจุบัน:</span>
-            <span id="settingOperator" class="font-semibold text-slate-800">-</span>
-          </div>
-          <div class="flex justify-between gap-2">
-            <span class="text-slate-500">จำนวนสมาชิกในเครื่อง:</span>
-            <span id="settingMemberCount" class="font-semibold font-inter text-slate-800">0</span>
-          </div>
-        </div>
-
-        <form id="settingsForm" class="space-y-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">LINE LIFF ID</label>
-            <input type="text" id="inputLiffId" placeholder="เช่น 2000000000-xxxxxxxx" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
-            <p class="text-[11px] text-slate-400 mt-1">สร้างจาก LINE Developers Console &gt; LIFF (ใส่ Endpoint URL ของ GitHub Pages)</p>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Apps Script Web App URL (/exec)</label>
-            <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
-          </div>
-          <div class="flex gap-2">
-            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-bold transition">บันทึกการตั้งค่าและซิงก์ใหม่</button>
-            <button type="button" id="btnExportCsv" class="px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100 transition flex items-center gap-1.5">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>CSV</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </section>
   </main>
 
   <!-- ==================== BOTTOM NAVIGATION (MOBILE LINE STYLE) ==================== -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] safe-bottom">
-    <div class="max-w-2xl mx-auto grid grid-cols-4">
+    <div class="max-w-2xl mx-auto grid grid-cols-3">
       <button type="button" data-tab="members" class="nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[#1E3A5F] font-bold">
         <i data-lucide="users" class="w-5 h-5"></i>
         <span class="text-[11px]">สมาชิก</span>
@@ -340,10 +288,6 @@
       <button type="button" data-tab="stats" class="nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium">
         <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
         <span class="text-[11px]">สรุปข้อมูล</span>
-      </button>
-      <button type="button" data-tab="settings" class="nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium">
-        <i data-lucide="settings" class="w-5 h-5"></i>
-        <span class="text-[11px]">ตั้งค่า</span>
       </button>
     </div>
   </nav>
@@ -604,23 +548,21 @@
 
     // ==================== API LAYER (APPS SCRIPT BACKEND) ====================
     function loadSavedConfig() {
+      let qApi = '';
+      let qLiff = '';
       try {
         const params = new URLSearchParams(window.location.search);
-        const qApi = params.get('api');
-        const qLiff = params.get('liffId');
-        if (qApi && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(qApi.trim())) {
-          safeSetStorage('line_mem_api_url', qApi.trim());
+        const pApi = params.get('api');
+        const pLiff = params.get('liffId');
+        if (pApi && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(pApi.trim())) {
+          qApi = pApi.trim();
         }
-        if (qLiff && qLiff.trim()) {
-          safeSetStorage('line_mem_liff_id', qLiff.trim());
+        if (pLiff && pLiff.trim()) {
+          qLiff = pLiff.trim();
         }
       } catch (e) {}
-      const sApi = safeGetStorage('line_mem_api_url').trim();
-      const sLiff = safeGetStorage('line_mem_liff_id').trim();
-      state.apiUrl = sApi || DEFAULT_API_URL;
-      state.liffId = sLiff || DEFAULT_LIFF_ID;
-      document.getElementById('inputApiUrl').value = state.apiUrl;
-      document.getElementById('inputLiffId').value = state.liffId === 'PASTE_YOUR_LINE_LIFF_ID_HERE' ? '' : state.liffId;
+      state.apiUrl = qApi || DEFAULT_API_URL;
+      state.liffId = qLiff || DEFAULT_LIFF_ID;
     }
 
     async function callGasRpc(action, args) {
@@ -698,11 +640,7 @@
 
     // ==================== LINE LIFF INIT ====================
     async function initLineLiff() {
-      const statusEl = document.getElementById('settingLiffStatus');
-      const opEl = document.getElementById('settingOperator');
       if (typeof liff === 'undefined' || !state.liffId || state.liffId === 'PASTE_YOUR_LINE_LIFF_ID_HERE') {
-        if (statusEl) statusEl.textContent = 'ยังไม่ได้ตั้งค่า LIFF ID (ใช้งานโหมดเว็บ)';
-        if (opEl) opEl.textContent = 'ผู้ใช้งานเว็บ';
         return;
       }
       try {
@@ -720,16 +658,8 @@
             av.src = prof.pictureUrl;
             av.classList.remove('hidden');
           }
-          if (statusEl) statusEl.textContent = liff.isInClient() ? 'เชื่อมต่อ LINE App แล้ว' : 'ล็อกอิน LINE บนเบราว์เซอร์แล้ว';
-          if (opEl) opEl.textContent = prof.displayName || prof.userId;
-        } else {
-          if (statusEl) statusEl.textContent = 'พร้อมเชื่อมต่อ LINE (ยังไม่ล็อกอิน)';
-          if (opEl) opEl.textContent = 'ผู้ใช้งานเว็บ';
         }
-      } catch (err) {
-        if (statusEl) statusEl.textContent = 'โหมดเว็บ (LIFF ไม่พร้อมใช้งาน)';
-        if (opEl) opEl.textContent = 'ผู้ใช้งานเว็บ';
-      }
+      } catch (err) {}
     }
 
     // ==================== POPULATE DROPDOWNS ====================
@@ -770,11 +700,27 @@
     }
 
     function renderMembers() {
-      const filtered = getFilteredMembers();
-      document.getElementById('settingMemberCount').textContent = state.members.length.toLocaleString() + ' คน';
+      const q = (document.getElementById('searchInput').value || '').trim();
+      const cF = document.getElementById('filterCenter').value;
+      const dF = document.getElementById('filterDept').value;
+      const hasSearchOrFilter = !!(q || cF || dF || state.statusFilter);
 
       const container = document.getElementById('memberListContainer');
       const loadMoreWrap = document.getElementById('loadMoreWrap');
+      if (!hasSearchOrFilter) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-10 text-center border border-slate-200/80 shadow-sm space-y-2.5">' +
+          '<div class="w-12 h-12 rounded-2xl bg-[#1E3A5F]/10 text-[#1E3A5F] mx-auto flex items-center justify-center">' +
+            '<i data-lucide="search" class="w-6 h-6"></i>' +
+          '</div>' +
+          '<div class="text-base font-bold text-[#1E3A5F]">กรุณาเลือกสมาชิกที่ต้องการดูข้อมูล</div>' +
+          '<p class="text-xs text-slate-500">ค้นหาด้วยชื่อ-สกุล รหัสสมาชิก เลขบัตร หรือเลือกกรองตามศูนย์/แผนกด้านบน</p>' +
+        '</div>';
+        loadMoreWrap.classList.add('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+      }
+
+      const filtered = getFilteredMembers();
       if (filtered.length === 0) {
         container.innerHTML = '<div class="bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 text-sm">ไม่พบข้อมูลสมาชิกที่ตรงกับเงื่อนไข</div>';
         loadMoreWrap.classList.add('hidden');
@@ -824,27 +770,14 @@
 
     function renderStats() {
       const total = state.members.length || 1;
-      const statusCounts = {};
       const centerCounts = {};
       const deptCounts = {};
       state.members.forEach(function(m) {
-        const st = getMemberStatus(m) || 'ไม่ระบุ';
         const ct = String(m['สังกัดศูนย์/โครงการฯ'] || 'ไม่ระบุศูนย์/โครงการฯ').trim();
         const dp = String(m['แผนก/กลุ่มอาชีพ'] || 'ไม่ระบุแผนก').trim();
-        statusCounts[st] = (statusCounts[st] || 0) + 1;
         centerCounts[ct] = (centerCounts[ct] || 0) + 1;
         deptCounts[dp] = (deptCounts[dp] || 0) + 1;
       });
-
-      const statusOrder = ['ปฏิบัติงาน', 'ไม่ปฏิบัติงาน', 'พ้นสภาพ', 'เสียชีวิต'];
-      document.getElementById('statsStatusGrid').innerHTML = statusOrder.map(function(st) {
-        const cnt = statusCounts[st] || 0;
-        const color = st === 'ปฏิบัติงาน' ? 'text-emerald-600 bg-emerald-50 border-emerald-100' : (st === 'ไม่ปฏิบัติงาน' ? 'text-amber-600 bg-amber-50 border-amber-100' : 'text-rose-600 bg-rose-50 border-rose-100');
-        return '<div class="rounded-xl p-2.5 border ' + color + '">' +
-          '<div class="text-[11px] font-medium">' + escapeHtml(st) + '</div>' +
-          '<div class="text-lg font-bold font-inter mt-0.5">' + cnt.toLocaleString() + '</div>' +
-        '</div>';
-      }).join('');
 
       const renderBars = function(elId, mapObj, barColor) {
         const entries = Object.entries(mapObj).sort(function(a, b) { return b[1] - a[1]; });
@@ -1079,7 +1012,7 @@
     // ==================== TAB NAVIGATION ====================
     function switchTab(tabName) {
       state.activeTab = tabName;
-      ['members', 'add', 'stats', 'settings'].forEach(function(t) {
+      ['members', 'add', 'stats'].forEach(function(t) {
         const sec = document.getElementById('view-' + t);
         if (sec) sec.classList.toggle('hidden', t !== tabName);
       });
@@ -1303,39 +1236,6 @@
         }
       });
 
-      // Stats copy summary
-      document.getElementById('btnCopyLineSummary').addEventListener('click', function() {
-        const active = state.members.filter(function(m) { return getMemberStatus(m) === 'ปฏิบัติงาน'; }).length;
-        const byCenter = {};
-        state.members.forEach(function(m) {
-          const c = String(m['สังกัดศูนย์/โครงการฯ'] || 'ไม่ระบุ').trim();
-          byCenter[c] = (byCenter[c] || 0) + 1;
-        });
-        const lines = [
-          '📊 สรุปทะเบียนสมาชิกศิลปาชีพ',
-          '• สมาชิกทั้งหมด: ' + state.members.length.toLocaleString() + ' คน',
-          '• สถานะปฏิบัติงาน: ' + active.toLocaleString() + ' คน',
-          '',
-          'จำแนกตามศูนย์/โครงการฯ:'
-        ].concat(Object.entries(byCenter).sort(function(a, b) { return b[1] - a[1]; }).map(function(p) {
-          return '- ' + p[0] + ': ' + p[1].toLocaleString() + ' คน';
-        }));
-        shareTextToLine(lines.join('\n'));
-      });
-
-      // Settings form & Export CSV
-      document.getElementById('settingsForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        const newLiff = document.getElementById('inputLiffId').value.trim();
-        const newApi = document.getElementById('inputApiUrl').value.trim();
-        safeSetStorage('line_mem_liff_id', newLiff);
-        safeSetStorage('line_mem_api_url', newApi);
-        state.liffId = newLiff || DEFAULT_LIFF_ID;
-        state.apiUrl = newApi || DEFAULT_API_URL;
-        initLineLiff();
-        syncFromBackend(false);
-      });
-      document.getElementById('btnExportCsv').addEventListener('click', exportMembersCsv);
 
       // Startup parallel init
       initLineLiff();
