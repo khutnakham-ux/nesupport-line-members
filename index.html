@@ -140,8 +140,8 @@
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสสมาชิก *</label>
-              <input type="text" id="fCode" required placeholder="เช่น M0001" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสสมาชิก</label>
+              <input type="text" id="fCode" placeholder="เว้นว่างได้" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-inter focus:border-[#1E3A5F] focus:outline-none">
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">เลขบัตรประชาชน *</label>
@@ -230,10 +230,9 @@
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">สถานะ</label>
               <select id="fStatus" class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:border-[#1E3A5F] focus:outline-none">
-                <option value="ปฏิบัติงาน">ปฏิบัติงาน</option>
-                <option value="ไม่ปฏิบัติงาน">ไม่ปฏิบัติงาน</option>
-                <option value="พ้นสภาพ">พ้นสภาพ</option>
-                <option value="เสียชีวิต">เสียชีวิต</option>
+                <option value="ปฏิบัติงานปกติ">ปฏิบัติงานปกติ</option>
+                <option value="พักงานชั่วคราว">พักงานชั่วคราว</option>
+                <option value="พ้นสภาพสมาชิก">พ้นสภาพสมาชิก</option>
               </select>
             </div>
           </div>
@@ -466,7 +465,32 @@
       return ((m['คำนำหน้า'] || '') + (m['ชื่อ'] || '') + ' ' + (m['นามสกุล'] || '')).trim();
     }
     function getMemberStatus(m) {
-      return String(m['สถานะการปฎิบัติงาน'] || m['สถานะการปฏิบัติงาน'] || 'ปฏิบัติงาน').trim();
+      return String(m['สถานะการปฎิบัติงาน'] || m['สถานะการปฏิบัติงาน'] || 'ปฏิบัติงานปกติ').trim();
+    }
+    function normalizeStatusForSelect(st) {
+      const v = String(st || '').trim();
+      if (v === 'ปฏิบัติงานปกติ' || v === 'พักงานชั่วคราว' || v === 'พ้นสภาพสมาชิก') return v;
+      if (v.indexOf('พักงาน') !== -1 || v.indexOf('ไม่ปฏิบัติ') !== -1) return 'พักงานชั่วคราว';
+      if (v.indexOf('พ้นสภาพ') !== -1 || v.indexOf('เสียชีวิต') !== -1) return 'พ้นสภาพสมาชิก';
+      return 'ปฏิบัติงานปกติ';
+    }
+    function getLogActorName() {
+      if (state.liffProfile && state.liffProfile.displayName) {
+        return 'LINE: ' + state.liffProfile.displayName;
+      }
+      return 'LINE Web';
+    }
+    function recordUsageLog(action, detail) {
+      if (!state.apiUrl || !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(state.apiUrl)) return;
+      const clientType = (typeof liff !== 'undefined' && state.liffReady && typeof liff.isInClient === 'function' && liff.isInClient()) ? 'LINE App' : 'Web Browser';
+      callGasRpc('saveLog', [{
+        timestamp: new Date().toLocaleString('th-TH'),
+        actor: getLogActorName(),
+        operator: getLogActorName(),
+        action: action,
+        detail: detail || '-',
+        ip: clientType
+      }]).catch(function() {});
     }
     let toastTimer = null;
     function showToast(msg, type) {
@@ -732,9 +756,9 @@
         const idx = state.members.indexOf(m);
         const fullName = getFullName(m) || '-';
         const status = getMemberStatus(m);
-        const statusCls = status === 'ปฏิบัติงาน'
+        const statusCls = (status === 'ปฏิบัติงานปกติ' || status === 'ปฏิบัติงาน')
           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-          : (status === 'พ้นสภาพ' || status === 'เสียชีวิต' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200');
+          : (status.indexOf('พ้นสภาพ') !== -1 || status === 'เสียชีวิต' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200');
         const photo = String(m['รูปภาพสมาชิก'] || '').trim();
         const phone = normalizeThaiPhone(m['เบอร์โทรศัพท์'] || '');
         const avatarHtml = photo
@@ -806,6 +830,7 @@
       if (!m) return;
       state.selectedMember = { index: idx, data: m };
       const fullName = getFullName(m) || '-';
+      recordUsageLog('ดูข้อมูลสมาชิก (LINE)', 'เปิดดูข้อมูลสมาชิก ' + (m['รหัสสมาชิก'] ? '#' + m['รหัสสมาชิก'] + ' ' : '') + fullName);
       const photo = String(m['รูปภาพสมาชิก'] || '').trim();
       const phone = normalizeThaiPhone(m['เบอร์โทรศัพท์'] || '');
       const status = getMemberStatus(m);
@@ -902,7 +927,7 @@
       document.getElementById('btnRemovePhoto').classList.add('hidden');
       document.getElementById('formTitle').textContent = 'ลงทะเบียนสมาชิกใหม่';
       document.getElementById('btnSubmitText').textContent = 'บันทึกข้อมูลสมาชิก';
-      document.getElementById('fCode').value = generateNextMemberCode();
+      document.getElementById('fCode').value = '';
       checkDuplicateMember();
     }
 
@@ -932,7 +957,7 @@
       document.getElementById('fAddress').value = m['ที่อยู่'] || '';
       document.getElementById('fStartDate').value = m['วดป.เริ่มปฏิบัติงาน'] || '';
       document.getElementById('fGrade').value = m['เกรด'] || '';
-      document.getElementById('fStatus').value = getMemberStatus(m);
+      document.getElementById('fStatus').value = normalizeStatusForSelect(getMemberStatus(m));
 
       const photo = String(m['รูปภาพสมาชิก'] || '').trim();
       if (photo) {
@@ -1021,8 +1046,8 @@
         btn.className = 'nav-btn py-2.5 flex flex-col items-center justify-center gap-0.5 transition ' +
           (active ? 'text-[#1E3A5F] font-bold' : 'text-slate-400 font-medium');
       });
-      if (tabName === 'add' && document.getElementById('editMemberIndex').value === '-1' && !document.getElementById('fCode').value) {
-        document.getElementById('fCode').value = generateNextMemberCode();
+      if (tabName === 'stats') {
+        recordUsageLog('ดูสรุปข้อมูล (LINE)', 'เปิดดูหน้าสรุปภาพรวมทะเบียนสมาชิก');
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1104,7 +1129,9 @@
       });
       document.getElementById('btnDetailShare').addEventListener('click', function() {
         if (!state.selectedMember) return;
-        shareTextToLine(formatMemberShareText(state.selectedMember.data));
+        const m = state.selectedMember.data;
+        recordUsageLog('แชร์ข้อมูลสมาชิก (LINE)', 'ส่งข้อมูลสมาชิก ' + (m['รหัสสมาชิก'] ? '#' + m['รหัสสมาชิก'] + ' ' : '') + getFullName(m));
+        shareTextToLine(formatMemberShareText(m));
       });
       document.getElementById('btnDetailEdit').addEventListener('click', function() {
         if (!state.selectedMember) return;
@@ -1130,7 +1157,8 @@
         const idx = state.selectedMember.index;
         try {
           if (state.connected) {
-            await callGasRpc('deleteMember', [m['รหัสสมาชิก'], pass]);
+            await callGasRpc('deleteMember', [m['รหัสสมาชิก'] || m['เลขบัตรประชาชน'] || '', pass]);
+            recordUsageLog('ลบข้อมูล (LINE)', 'ลบสมาชิก ' + (m['รหัสสมาชิก'] ? '#' + m['รหัสสมาชิก'] + ' ' : '') + getFullName(m));
           }
           state.members.splice(idx, 1);
           closeDelModal();
@@ -1210,13 +1238,10 @@
             savedRes = await callGasRpc('saveMember', [rec, editIdx >= 0 ? editIdx : null]);
             if (savedRes && savedRes.photoUrl) rec['รูปภาพสมาชิก'] = savedRes.photoUrl;
             if (savedRes && typeof savedRes.row === 'number') rec._row = savedRes.row;
-            const opName = state.liffProfile ? ('LINE: ' + state.liffProfile.displayName) : 'LINE Web';
-            callGasRpc('saveLog', [{
-              timestamp: new Date().toLocaleString('th-TH'),
-              operator: opName,
-              action: editIdx >= 0 ? 'แก้ไขข้อมูล (LINE)' : 'เพิ่มข้อมูล (LINE)',
-              detail: (editIdx >= 0 ? 'แก้ไข' : 'เพิ่ม') + 'สมาชิก #' + rec['รหัสสมาชิก'] + ' ' + getFullName(rec)
-            }]).catch(function() {});
+            recordUsageLog(
+              editIdx >= 0 ? 'แก้ไขข้อมูล (LINE)' : 'เพิ่มข้อมูล (LINE)',
+              (editIdx >= 0 ? 'แก้ไข' : 'เพิ่ม') + 'สมาชิก ' + (rec['รหัสสมาชิก'] ? '#' + rec['รหัสสมาชิก'] + ' ' : '') + getFullName(rec)
+            );
           }
           if (editIdx >= 0 && state.members[editIdx]) {
             state.members[editIdx] = rec;
@@ -1237,9 +1262,10 @@
       });
 
 
-      // Startup parallel init
-      initLineLiff();
-      syncFromBackend(true);
+      // Startup parallel init + log session open
+      Promise.all([initLineLiff(), syncFromBackend(true)]).then(function() {
+        recordUsageLog('เข้าใช้งานระบบ (LINE)', 'เปิดใช้งานระบบทะเบียนสมาชิกศิลปาชีพผ่าน LINE');
+      });
     });
   </script>
 </body>
